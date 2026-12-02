@@ -7,67 +7,33 @@
 <style>
   :root { --bg: #000; }
   html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; cursor: none; }
-  .stage { position: fixed; inset: 0; }
   video {
-    position: absolute; inset: 0; width: 100%; height: 100%;
+    position: fixed; inset: 0; width: 100%; height: 100%;
     object-fit: contain; /* whole slide always visible; exact fit on a 1280x800 screen */
-    opacity: 0; transition: opacity .35s ease;
+    background: var(--bg);
   }
-  video.on { opacity: 1; }
+  /* Hide any built-in play button Android might draw over the video. */
+  video::-webkit-media-controls,
+  video::-webkit-media-controls-overlay-play-button,
+  video::-webkit-media-controls-start-playback-button { display: none !important; -webkit-appearance: none; }
 </style>
 </head>
 <body>
-<div class="stage">
-  <video id="a" muted playsinline preload="auto"></video>
-  <video id="b" muted playsinline preload="auto"></video>
-</div>
+<!--
+  One 60-second video holding all 6 slides back to back (loop.mp4), played on repeat.
+  No switching between files, so the screen never reloads between slides.
+  The poster is a 1x1 black pixel: without it Android shows a grey "play" icon while loading.
+-->
+<video id="v" src="loop.mp4" autoplay muted loop playsinline preload="auto" disablepictureinpicture
+  poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="></video>
 <script>
-  // The six slides, in order. Each is a ~10 second clip with its animation baked in.
-  // Stored next to this page in videos/, so nothing depends on Canva.
-  const SLIDES = [1, 2, 3, 4, 5, 6].map(n => `videos/slide-${n}.mp4`);
-
-  // Two players take turns: one shows the current slide while the other loads the next,
-  // so there is no black gap between slides. After the last slide it goes back to the first.
-  const players = [document.getElementById("a"), document.getElementById("b")];
-  let i = 0, cur = 0;
-
-  function load(p, idx) { p.src = SLIDES[idx % SLIDES.length]; p.load(); }
-
-  function show(p) {
-    p.currentTime = 0;
-    const go = p.play();
-    if (go && go.catch) go.catch(() => setTimeout(() => show(p), 500));
-    players.forEach(x => x.classList.toggle("on", x === p));
-  }
-
-  function advance() {
-    i = (i + 1) % SLIDES.length;
-    const nextP = players[1 - cur], oldP = players[cur];
-    show(nextP);
-    cur = 1 - cur;
-    setTimeout(() => { oldP.pause(); load(oldP, i + 1); }, 400);
-  }
-
-  players.forEach(p => {
-    p.addEventListener("ended", () => { if (p === players[cur]) advance(); });
-    // If a clip fails to load, skip it rather than freeze the screen.
-    p.addEventListener("error", () => { if (p === players[cur]) advance(); });
-  });
-
-  // Unattended screen: if the browser ever pauses the slide (screen woke up, tab came back),
-  // start it again instead of sitting on a frozen frame.
-  setInterval(() => {
-    const p = players[cur];
-    if (p.ended) advance();
-    else if (p.paused && p.readyState >= 2) p.play().catch(() => {});
-  }, 2000);
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) players[cur].play().catch(() => {});
-  });
-
-  load(players[0], 0);
-  load(players[1], 1);
-  show(players[0]);
+  const v = document.getElementById("v");
+  v.muted = true;
+  const play = () => v.play().catch(() => {});
+  // Unattended screen: if the browser ever pauses it (screen woke up, tab came back), carry on.
+  setInterval(() => { if (v.paused && v.readyState >= 2) play(); }, 2000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) play(); });
+  play();
 </script>
 </body>
 </html>
