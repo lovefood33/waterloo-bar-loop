@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Waterloo Bar Loop</title>
+<style>
+  :root { --bg: #000; }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; cursor: none; }
+  .stage { position: fixed; inset: 0; }
+  video {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: contain; /* whole slide always visible; exact fit on a 1280x800 screen */
+    opacity: 0; transition: opacity .35s ease;
+  }
+  video.on { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <video id="a" muted playsinline preload="auto"></video>
+  <video id="b" muted playsinline preload="auto"></video>
+</div>
+<script>
+  // The six slides, in order. Each is a ~10 second clip with its animation baked in.
+  // Stored next to this page in videos/, so nothing depends on Canva.
+  const SLIDES = [1, 2, 3, 4, 5, 6].map(n => `videos/slide-${n}.mp4`);
+
+  // Two players take turns: one shows the current slide while the other loads the next,
+  // so there is no black gap between slides. After the last slide it goes back to the first.
+  const players = [document.getElementById("a"), document.getElementById("b")];
+  let i = 0, cur = 0;
+
+  function load(p, idx) { p.src = SLIDES[idx % SLIDES.length]; p.load(); }
+
+  function show(p) {
+    p.currentTime = 0;
+    const go = p.play();
+    if (go && go.catch) go.catch(() => setTimeout(() => show(p), 500));
+    players.forEach(x => x.classList.toggle("on", x === p));
+  }
+
+  function advance() {
+    i = (i + 1) % SLIDES.length;
+    const nextP = players[1 - cur], oldP = players[cur];
+    show(nextP);
+    cur = 1 - cur;
+    setTimeout(() => { oldP.pause(); load(oldP, i + 1); }, 400);
+  }
+
+  players.forEach(p => {
+    p.addEventListener("ended", () => { if (p === players[cur]) advance(); });
+    // If a clip fails to load, skip it rather than freeze the screen.
+    p.addEventListener("error", () => { if (p === players[cur]) advance(); });
+  });
+
+  load(players[0], 0);
+  load(players[1], 1);
+  show(players[0]);
+</script>
+</body>
+</html>
