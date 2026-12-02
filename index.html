@@ -54,6 +54,17 @@
     p.addEventListener("error", () => { if (p === players[cur]) advance(); });
   });
 
+  // Unattended screen: if the browser ever pauses the slide (screen woke up, tab came back),
+  // start it again instead of sitting on a frozen frame.
+  setInterval(() => {
+    const p = players[cur];
+    if (p.ended) advance();
+    else if (p.paused && p.readyState >= 2) p.play().catch(() => {});
+  }, 2000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) players[cur].play().catch(() => {});
+  });
+
   load(players[0], 0);
   load(players[1], 1);
   show(players[0]);
